@@ -96,16 +96,8 @@ function About() {
             .
             <br />
             <br /> For now, I mainly work as a fractional Chief Technology
-            Officer - leading engineering across my startup ventures and{' '}
-            <Link
-              href="https://salesgee.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="italic underline underline-offset-4 text-zinc-900 dark:text-zinc-100"
-            >
-              Salesgee
-            </Link>{' '}
-            - where we are building the future of e-commerce in Africa. <br />
+            Officer - leading engineering across my startup ventures while
+            seeking out my next &apos;big&apos; challenge in a new role. <br />
             <br /> About Artificial Intelligence, I think it's cool - absolutely
             the biggest thing the tech world has ever seen. I build AI systems,
             and I actively utilize AI in my engineering workflows and day-to-day
