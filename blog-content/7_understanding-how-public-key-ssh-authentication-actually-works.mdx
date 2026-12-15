@@ -8,7 +8,7 @@ postBrief: "A detailed article that explains SSH, and how it's most used authent
 postThumbnailUrl: "/blog/post-banners/post-banner_7.png"
 authorPhotoUrl: "/author_image-1.jpg"
 authorName: Andrew James Okpainmo
-authorBio: "Andrew James Okpainmo is a software engineer who is passionate about building and scaling awesome products and startups. He currently works as a fractional Chief Technology Officer - leading engineering at Salesgee and XOps Maestros(where he also serves as Chief Executive Officer)."
+authorBio: "Andrew James Okpainmo is a software engineer who is passionate about building and scaling awesome products and startups. He currently works as a fractional Chief Technology Officer - leading engineering at Vertuex and XOps Maestros - where he also serves as Chief Executive Officer."
 postTags: ['ssh', 'cryptography', 'security', 'linux', 'cloud-engineering', 'devops', 'authentication']
 subCategories: []
 postSlug: "understanding-how-public-key-ssh-authentication-actually-works"
@@ -205,7 +205,7 @@ service provider, and the operating system of the virtual machine.
 <CodeBlock
   language="bash"
   content={`
-ssh-keygen -t rsa -b 4096 -C "comment" -f ~/.ssh/name-of-key
+ssh-keygen -t ed25519 -C "<an-identifier-comment>" -f ~/.ssh/<preferred-key-name>
 `}
 />
 
@@ -216,7 +216,7 @@ language="bash"
 content={`
 # creates the keys.
 
-ssh-keygen -t rsa -b 4096 -C "jenkins@agent" -f ~/.ssh/id_rsa_jenkins_agent`}/>
+ssh-keygen -t ed25519 -C "jenkins@agent" -f ~/.ssh/id_ed25519_jenkins_agent`}/>
 
 2. Access and copy the public key.
 
@@ -279,7 +279,7 @@ ssh -i path-to-private-key user@ip-of-remote-server-to-connect-to
 
 # E.g
 
-ssh -i ~/.ssh/id_rsa_jenkins_agent user@12.54.153.100`}/>
+ssh -i ~/.ssh/id_ed25519_jenkins_agent user@12.54.153.100`}/>
 
 7. Just like that, you should find yourself inside the remote shell of the other VM.
 
@@ -347,7 +347,7 @@ E.g.
 <CodeBlock
   language="bash"
   content={`
-ssh -i ~/.ssh/id_rsa_jenkins_agent ubuntu@ec2-12-34-56-78.compute-1.amazonaws.com
+ssh -i ~/.ssh/id_ed25519_jenkins_agent ubuntu@ec2-12-34-56-78.compute-1.amazonaws.com
 `}
 />
 
