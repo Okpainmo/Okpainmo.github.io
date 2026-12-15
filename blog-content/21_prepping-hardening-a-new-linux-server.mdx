@@ -1,0 +1,684 @@
+---
+postTitle: 'Prepping/Hardening A New Linux Server'
+published: true
+postDate: 'December 15, 2026'
+postLastUpdated: 'December 15, 2026'
+postIndex: 21
+postCategory: 'cloud-and-devops'
+subCategories: ['backend-development']
+postBrief: 'A practical, step-by-step checklist for taking a fresh Linux (Ubuntu) server from "just booted" to production-ready - non-root users, SSH lockdown, firewalls, Fail2ban, automatic security updates, kernel hardening, and auditing'
+postThumbnailUrl: '/blog/post-banners/post-banner_21.png'
+authorPhotoUrl: '/author_image-1.jpg'
+authorName: Andrew James Okpainmo
+authorBio: "Andrew James Okpainmo is a software engineer who is passionate about building and scaling awesome products and startups. He currently works as a fractional Chief Technology Officer - leading engineering at Vertuex and XOps Maestros - where he also serves as Chief Executive Officer."
+postTags: ['linux', 'ubuntu', 'security', 'server-hardening', 'ssh', 'ufw', 'fail2ban', 'devops', 'cloud-and-devops', 'infrastructure']
+postSlug: 'prepping-hardening-a-new-linux-server'
+authorSocials:
+  twitter: https://twitter.com/AJ_Okpainmo
+  linkedin: https://www.linkedin.com/in/okpainmo-andrew/
+  github: https://github.com/Okpainmo
+---
+
+![post banner](/blog/post-banners/post-banner_21.png)
+
+At this point, I obviously/definitely cannot count how many fresh remote machines(VMs) I have had to spin up and 
+harden in preparation for cloud deployments of projects and for running infrastructure.
+
+This piece is a helper note. One to help ease my having to repeatedly open the "brain backup" backup folder on my machine, and 
+of course, to also help someone else learn something new, and hopefully get to harden and deploy better secured VM instances.
+
+> P.S.: the directory is literally named "__brain-backup" - a repository/collection of very important notes and runbooks for 
+> repetitive processes like the one in this article, along side other valuable documented resources. Doing Cloud and Ops without
+> one of such will leave you questioning your choice of career over and over. So get one if you're yet to.
+
+With AI handling a lot of automation these days, server prep/hardening is something you'd want to assign to a dedicated agent to handle.
+Simply prepare a guide/runbook for it, by extracting relevant sections from this article. 
+
+> P.S.: While I do not support, and am strongly against giving agents access to cloud infrastructure especially ones to run in 
+production environments(INFRA IS NOT CODE!!!), I approve if your agentic AI systems are locally(self) hosted.
+
+Now back to the main story.
+
+A brand new server is not a safe server.
+
+The moment a virtual machine gets a public IP address, automated bots start knocking. Within minutes - not hours, minutes -
+your SSH port will begin receiving login attempts from all over the world. Most of them are dumb scripts trying
+`root:123456`, but it only takes one weak spot for a server to become someone else's crypto miner, spam relay, or worse.
+
+> Hardening is simply the process of reducing a server's attack surface - closing doors you don't use, and putting
+> strong locks on the ones you do.
+
+This guide is a checklist to run on every new Linux server before a single line of application code gets deployed to it.
+It's the "step zero" that my other deployment guides quietly assume you've already done.
+
+## What You'll Be Learning.
+
+In this guide, you'll learn how to:
+
+- Update the system, and keep it updated automatically with security patches.
+- Stop working as root - by creating a dedicated sudo user.
+- Lock down SSH: key-only authentication, no root logins, and a few other sensible restrictions.
+- Set up a host firewall with UFW.
+- Automatically ban brute-force attackers with Fail2ban.
+- Handle the "boring but important" basics: hostname, timezone, time sync, and swap.
+- Apply some kernel-level network hardening with sysctl.
+- Find and remove services you don't need.
+- Audit the end result with Lynis.
+
+> N.B: The commands in this guide target **Ubuntu 24.04 LTS** (and will mostly work on 22.04 and other Debian-based
+> distros). The concepts apply to every Linux distribution, but package names and file paths may differ on RHEL, Fedora,
+> or Arch based systems.
+
+> If you still need a server to practice on, [explore this other article](/blog/categories/cloud-and-devops/how-to-create-an-aws-ec2-instance),
+> in which I shared how to create an AWS EC2 instance from scratch.
+
+## A Word Of Caution Before We Start.
+
+Several steps in this guide change how you log in to the server. Done carelessly, they can lock you out completely.
+
+So here's the golden rule:
+
+> **Always keep your current SSH session open while you make access-related changes, and test them from a second,
+> brand-new terminal session.** Only close the original session once you've confirmed that you can log in the new way.
+
+If you do get locked out on a cloud provider, most of them offer a browser-based serial console (e.g. EC2 Serial Console,
+DigitalOcean Recovery Console) - but it's much nicer to never need it.
+
+## Let's Get A Todo.
+
+1. Update the system and enable automatic security updates.
+2. Create a non-root user with sudo privileges.
+3. Set up SSH key authentication for the new user.
+4. Harden the SSH daemon configuration.
+5. Set up a firewall with UFW.
+6. Install and configure Fail2ban.
+7. Set the hostname, timezone, and confirm time sync.
+8. Add swap space (for small instances).
+9. Apply kernel network hardening with sysctl.
+10. Review listening ports and remove unneeded services.
+11. Audit the server with Lynis.
+
+## Now Let's Get To Work.
+
+### 1. Update the system and enable automatic security updates.
+
+- SSH into the server with the default user your cloud provider gave you (`ubuntu` on AWS, `root` on some other providers).
+
+<CodeBlock
+  language="bash"
+  content={`ssh -i <path to SSH private key> ubuntu@<server public IP>`}
+/>
+
+- Refresh the package index, and upgrade everything that's installed. Fresh cloud images are often weeks or months behind
+  on patches.
+
+<CodeBlock
+  language="bash"
+  content={`sudo apt update && sudo apt full-upgrade -y`}
+/>
+
+- Remove packages that are no longer needed.
+
+<CodeBlock language="bash" content={`sudo apt autoremove -y`} />
+
+- If a kernel update was installed, a reboot is needed for it to take effect. Check, and reboot if required.
+
+<CodeBlock
+  language="bash"
+  content={`[ -f /var/run/reboot-required ] && sudo reboot`}
+/>
+
+### 2. Create a non-root user with sudo privileges.
+
+Working directly as `root` means every typo runs with unlimited power, and `root` is the first username every attacker
+tries. We'll create a dedicated user for administration. I'll call mine `opsme` - of course, you should use a name that matches the role of that user on the VM.
+
+<CodeBlock language="bash" content={`sudo adduser opsme`} />
+
+You'll be asked to set a password (make it strong - you'll need it for `sudo`), and some optional details you can skip
+with Enter.
+
+- Add the user to the `sudo` group.
+
+<CodeBlock language="bash" content={`sudo usermod -aG sudo opsme`} />
+
+- Confirm the group membership.
+
+<CodeBlock language="bash" content={`groups opsme`} />
+
+### 3. Set up SSH key authentication for the new user.
+
+Passwords can be guessed. A properly generated SSH key effectively cannot.
+
+> If you'd like to understand what actually happens under the hood here, I wrote a detailed explainer:
+> [Understanding How Public Key SSH Authentication Actually Works](/blog/categories/cloud-and-devops/understanding-how-public-key-ssh-authentication-actually-works).
+
+- **On your local machine** (not the server), generate a new key pair if you don't already have one. Ed25519 keys are
+  modern, short, and fast.
+
+<CodeBlock
+  language="bash"
+  content={`ssh-keygen -t ed25519 -C "<an-identifier-comment>" -f ~/.ssh/<preferred-key-name>`}
+/>
+
+Protect the key with a passphrase when asked. If the private key file ever leaks, the passphrase is your last line of
+defence.
+
+- **Now add to authorized keys on the server**
+
+> On AWS EC2 and similar providers, password login is usually disabled from the start. In that
+> case, do it manually from your existing (open) session on the server, as shown below.
+
+<CodeBlock
+  language="bash"
+  content={`sudo mkdir -p /home/opsme/.ssh
+sudo nano /home/opsme/.ssh/authorized_keys   # paste the contents of your local <preferred-key-name>.pub, then save
+sudo chown -R opsme:opsme /home/opsme/.ssh
+sudo chmod 700 /home/opsme/.ssh
+sudo chmod 600 /home/opsme/.ssh/authorized_keys`}
+/>
+
+The permissions matter. SSH will silently refuse to use an `authorized_keys` file that other users can write to.
+
+- **From a second terminal**, confirm that the new user can log in, and use `sudo`.
+
+<CodeBlock
+  language="bash"
+  content={`ssh -i ~/.ssh/<preferred-key-name> opsme@<server public IP>
+sudo whoami   # should print: root`}
+/>
+
+Only move on once this works.
+
+#### Optional: limited passwordless sudo.
+
+> Usually used, for example, in instances where the VM user is needed to run some commands without sudo.
+>
+> E.g. Pulling in rebuilt containers, and restarting a system service for a given project via a CI/CD pipeline.
+> Ensure to set only commands with the minimum(needed) non-sudo privileges.
+
+- Let the new user run a few read-only checks without typing a password. Create a sudoers drop-in with
+  `visudo`, which validates the syntax before saving - a broken sudoers file can lock you out of `sudo` entirely.
+
+<CodeBlock language="bash" content={`sudo visudo -f /etc/sudoers.d/opsme`} />
+
+- Add the following.
+
+<CodeBlock
+  language="bash"
+  content={`opsme ALL=(root) NOPASSWD: /usr/sbin/sshd -t, /usr/sbin/sshd -T, /usr/sbin/ufw status, /usr/sbin/ufw status verbose`}
+/>
+
+This allows only those exact commands (config checks and firewall status) to run as root without a password. Everything
+else still asks for the user's password.
+
+- Set the file's permissions.
+
+<CodeBlock language="bash" content={`sudo chmod 440 /etc/sudoers.d/opsme`} />
+
+- Validate all sudoers files.
+
+<CodeBlock language="bash" content={`sudo visudo -c`} />
+
+- Check the user's effective sudo permissions.
+
+<CodeBlock language="bash" content={`sudo -l -U opsme`} />
+
+> Keep NOPASSWD rules narrow and read-only. Never grant something like `NOPASSWD: ALL`, or commands that can edit files
+> or spawn a shell (`nano`, `vim`, `less`, `bash`) - each of those is a path to full root without a password.
+
+### 4. Harden the SSH daemon configuration.
+
+Rather than editing the main `/etc/ssh/sshd_config` file, we'll create a drop-in file. On Ubuntu, the main config includes
+everything in `/etc/ssh/sshd_config.d/` **at the very top** - and for most options, SSH uses the **first** value it reads.
+So a drop-in whose name sorts early wins over everything else, and survives package upgrades cleanly.
+
+> This detail matters more than it seems. Cloud images often ship a file like `50-cloud-init.conf` that sets
+> `PasswordAuthentication yes`. Naming our file `00-hardening.conf` makes sure our settings are read first and take
+> precedence.
+
+<CodeBlock
+  language="bash"
+  content={`sudo nano /etc/ssh/sshd_config.d/00-hardening.conf`}
+/>
+
+- Add the following.
+
+<CodeBlock
+  language="bash"
+  content={`# Only key-based authentication
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+
+# No direct root logins
+PermitRootLogin no
+
+# Only these users may log in over SSH (space-separated)
+AllowUsers opsme ubuntu
+
+# Limit brute-force attempts and idle connections
+MaxAuthTries 3
+LoginGraceTime 30
+ClientAliveInterval 300
+ClientAliveCountMax 2
+
+# Disable features most servers never need
+X11Forwarding no
+AllowAgentForwarding no`}
+/>
+
+A quick breakdown:
+
+- **PasswordAuthentication / KbdInteractiveAuthentication no** - passwords can no longer be used to log in over SSH.
+  This single change neutralises the overwhelming majority of brute-force attacks.
+- **PermitRootLogin no** - attackers now have to guess both a username and possess the right key.
+- **AllowUsers** - an explicit allowlist, space-separated. Any account not listed (including ones created later by a
+  careless package install) can't log in over SSH. Here, both `opsme` and the default `ubuntu` user stay usable - list
+  every user that needs SSH access, e.g. `AllowUsers opsme ubuntu jenkins`. Forget one, and that user is locked out.
+- **MaxAuthTries / LoginGraceTime** - fewer attempts per connection, and less time to complete a login.
+- **ClientAliveInterval / ClientAliveCountMax** - drop dead or idle sessions after roughly 10 minutes.
+
+- As an extra precaution, update the base SSH config as well - so these settings still hold if the drop-in file is ever
+  removed.
+
+<CodeBlock language="bash" content={`sudo nano /etc/ssh/sshd_config`} />
+
+Find:
+
+<CodeBlock language="bash" content={`PermitRootLogin yes`} />
+
+Change to:
+
+<CodeBlock language="bash" content={`PermitRootLogin no`} />
+
+Find:
+
+<CodeBlock language="bash" content={`PasswordAuthentication yes`} />
+
+Change to:
+
+<CodeBlock language="bash" content={`PasswordAuthentication no`} />
+
+Ensure this is set:
+
+<CodeBlock language="bash" content={`PubkeyAuthentication yes`} />
+
+> On a fresh Ubuntu install, these lines may be commented out (start with `#`) or show a different default value,
+> e.g. `#PermitRootLogin prohibit-password`. Remove the `#` and set the values as shown above.
+
+- Validate the configuration **before** applying it. No output means no syntax errors.
+
+<CodeBlock language="bash" content={`sudo sshd -t`} />
+
+- Confirm the effective values SSH will actually use.
+
+<CodeBlock
+  language="bash"
+  content={`sudo sshd -T | grep -Ei 'passwordauthentication|permitrootlogin|allowusers|maxauthtries'`}
+/>
+
+- Restart SSH to apply the changes (on Ubuntu, the service is called `ssh`).
+
+<CodeBlock language="bash" content={`sudo systemctl restart ssh`} />
+
+- **From a new terminal**, confirm that:
+  - you can still log in as `opsme` with your key.
+  - logging in as `root` fails.
+  - logging in without a key is refused.
+
+<CodeBlock
+  language="bash"
+  content={`ssh -o PubkeyAuthentication=no opsme@<server public IP>
+# Expected: Permission denied (publickey).`}
+/>
+
+### 5. Set up a firewall with UFW.
+
+UFW (Uncomplicated Firewall) is a friendly front-end to the Linux kernel's netfilter firewall. The policy we want is simple:
+**deny everything coming in, except what we explicitly allow.**
+
+- Install UFW if it isn't present, and set the default policies.
+
+<CodeBlock
+  language="bash"
+  content={`sudo apt install ufw -y
+sudo ufw default deny incoming
+sudo ufw default allow outgoing`}
+/>
+
+- **Allow SSH before enabling the firewall.** Skip this and you'll lock yourself out the instant UFW turns on.
+
+<CodeBlock language="bash" content={`sudo ufw allow OpenSSH`} />
+
+Or 
+
+<CodeBlock language="bash" content={`sudo ufw allow 22/tcp`} />
+
+Since the default port for SSH is `22`.
+
+- Optionally, rate-limit SSH. UFW will deny an IP that makes 6 or more connection attempts within 30 seconds.
+
+<CodeBlock language="bash" content={`sudo ufw limit OpenSSH`} />
+
+- If the server will host a website or API (behind Nginx, for example), open HTTP and HTTPS.
+
+<CodeBlock
+  language="bash"
+  content={`sudo ufw allow 80/tcp # HTTP
+sudo ufw allow 443/tcp # HTTPS`}
+/>
+
+- Turn it on, and check the result.
+
+<CodeBlock
+  language="bash"
+  content={`sudo ufw enable
+sudo ufw status verbose`}
+/>
+
+> Notice what we did **not** open: database ports (5432, 3306, 27017), Redis (6379), or your app's internal port
+> (3000, 5000, 8000...). Those should only ever be reachable from localhost or a private network - never from the public
+> internet. Let a reverse proxy like Nginx be the only thing facing the world.
+
+> **Cloud users:** UFW runs on the server itself. Providers like AWS also have network-level firewalls (Security Groups).
+> Use both - they're complementary layers. Keep the Security Group as tight as the UFW rules, ideally restricting SSH
+> to your own IP address(es).
+
+> **IMPORTANT(For Docker):** Docker writes its own iptables rules, and published container ports (`-p 8080:80`)
+> **bypass UFW entirely**. Bind internal containers to localhost (`-p 127.0.0.1:8080:80`) or don't publish them at all.
+
+### 6. Install and configure Fail2ban.
+
+Even with password logins disabled, bots will keep hammering your SSH port, filling logs and wasting resources. Fail2ban
+watches for repeated failures and temporarily bans the offending IP addresses at the firewall level.
+
+> Fail2ban guards your SSH door. For the HTTP side of things, I built **Detrudr** - a lightweight HTTP traffic anomaly and
+> DDoS counter engine that tails Nginx JSON access logs, learns what normal traffic looks like, detects suspicious spikes,
+> and can block abusive IPs with `iptables`. Do check it out - stars, feedback, and contributions are welcome.
+
+<GitHubEmbed owner="Okpainmo" repo="detrudr" />
+
+- Install it, along with the systemd journal integration that Ubuntu 24.04 needs (SSH logs go to the journal).
+
+<CodeBlock
+  language="bash"
+  content={`sudo apt install fail2ban python3-systemd -y`}
+/>
+
+- Never edit `jail.conf` directly - package upgrades overwrite it. Create a `jail.local` file instead.
+
+<CodeBlock
+  language="bash"
+  content={`sudo nano /etc/fail2ban/jail.local`}
+/>
+
+- Add the following.
+
+<CodeBlock
+  language="ini"
+  content={`[DEFAULT]
+# Ban for 1 hour after 5 failures within 10 minutes
+bantime  = 1h
+findtime = 10m
+maxretry = 5
+
+# Repeat offenders get progressively longer bans
+bantime.increment = true
+bantime.maxtime   = 1d
+
+# Never ban yourself - space-separated IPs and CIDR ranges (e.g. your office IP, CI/CD servers, VPN range)
+ignoreip = 127.0.0.1/8 ::1 203.0.113.10 198.51.100.25 10.8.0.0/24
+
+[sshd]
+enabled = true
+backend = systemd`}
+/>
+
+> If you changed your SSH port, add `port = <your-port>` under the `[sshd]` section.
+
+- Enable and start the service.
+
+<CodeBlock
+  language="bash"
+  content={`sudo systemctl enable --now fail2ban`}
+/>
+
+- Check the jail's status. After a few hours on a public IP, you'll be surprised how many entries show up here.
+
+<CodeBlock
+  language="bash"
+  content={`sudo fail2ban-client status sshd`}
+/>
+
+- If you ever ban yourself by accident, unban with:
+
+<CodeBlock
+  language="bash"
+  content={`sudo fail2ban-client set sshd unbanip <your IP>`}
+/>
+
+### 7. Set the hostname, timezone, and confirm time sync.
+
+These aren't security controls per se, but they make your logs trustworthy and readable - and logs are exactly what you'll
+be reading during an incident.
+
+- Give the server a meaningful hostname.
+
+<CodeBlock
+  language="bash"
+  content={`sudo hostnamectl set-hostname api-prod-01`}
+/>
+
+- Add the new hostname to `/etc/hosts`, so `sudo` doesn't complain about being unable to resolve it.
+
+<CodeBlock
+  language="bash"
+  content={`echo "127.0.1.1 api-prod-01" | sudo tee -a /etc/hosts`}
+/>
+
+> On some cloud images, cloud-init manages the hostname and may reset it on reboot. If that happens, set
+> `preserve_hostname: true` in `/etc/cloud/cloud.cfg`.
+
+- Set the timezone. UTC is the sensible default for servers - it avoids daylight-saving confusion and makes correlating
+  logs across machines straightforward.
+
+<CodeBlock language="bash" content={`sudo timedatectl set-timezone UTC`} />
+
+- Confirm that the clock is synchronised. Look for `System clock synchronized: yes`.
+
+<CodeBlock language="bash" content={`timedatectl`} />
+
+Accurate time is surprisingly important: TLS certificate validation, TOTP-based 2FA, and log correlation all break when
+clocks drift.
+
+### 8. Add swap space (for small instances).
+
+Small cloud instances (1–2 GB of RAM) often ship with no swap at all. When memory runs out, the kernel's OOM killer
+starts terminating processes - frequently your database or app server. A modest swap file gives the system room to breathe
+during spikes.
+
+- Check whether swap already exists.
+
+<CodeBlock language="bash" content={`swapon --show && free -h`} />
+
+- If nothing is listed, create a 2 GB swap file.
+
+<CodeBlock
+  language="bash"
+  content={`sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile`}
+/>
+
+- Make it permanent across reboots.
+
+<CodeBlock
+  language="bash"
+  content={`echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab`}
+/>
+
+- Tell the kernel to prefer RAM, and only use swap when it really has to.
+
+<CodeBlock
+  language="bash"
+  content={`echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf
+sudo sysctl --system`}
+/>
+
+> P.S.: Swap is only a safety net, not extra RAM. If your server is constantly swapping, it needs a bigger instance.
+
+### 9. Apply kernel network hardening with sysctl.
+
+The Linux kernel exposes a set of network behaviour switches through `sysctl`. Ubuntu's defaults are already reasonable,
+but a few extra settings make the server less useful to attackers - particularly for spoofing and redirect-based attacks.
+
+<CodeBlock
+  language="bash"
+  content={`sudo nano /etc/sysctl.d/99-hardening.conf`}
+/>
+
+- Add the following.
+
+<CodeBlock
+  language="bash"
+  content={`# Drop packets with spoofed source addresses (2 = loose mode - safe with
+# multiple interfaces, VPNs, and Docker/Kubernetes networking)
+net.ipv4.conf.all.rp_filter = 2
+net.ipv4.conf.default.rp_filter = 2
+
+# Ignore ICMP redirects (prevents route hijacking)
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
+net.ipv4.conf.all.secure_redirects = 0
+
+# We're not a router - don't send redirects
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.default.send_redirects = 0
+
+# Refuse source-routed packets
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv6.conf.all.accept_source_route = 0
+
+# Protect against SYN flood attacks
+net.ipv4.tcp_syncookies = 1
+
+# Log packets with impossible addresses
+net.ipv4.conf.all.log_martians = 1
+
+# Ignore broadcast pings and bogus ICMP errors
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+net.ipv4.icmp_ignore_bogus_error_responses = 1
+
+# Restrict kernel information leaks
+kernel.kptr_restrict = 2
+kernel.dmesg_restrict = 1`}
+/>
+
+- Load the new settings.
+
+<CodeBlock language="bash" content={`sudo sysctl --system`} />
+
+> **Docker/Kubernetes hosts:** do **not** set `net.ipv4.ip_forward = 0` - container networking depends on IP forwarding
+> being enabled. The settings above leave it alone deliberately.
+
+### 10. Review listening ports and remove unneeded services.
+
+Every running network service is a potential entry point. The fewer you have, the less there is to attack.
+
+- List every process listening for network connections.
+
+<CodeBlock language="bash" content={`sudo ss -tulpn`} />
+
+On a freshly prepped server, you should mostly see `sshd` on port 22, and `systemd-resolved` on `127.0.0.53` (localhost only,
+which is fine). Anything listening on `0.0.0.0` or `[::]` is reachable from outside (firewall permitting) - make sure you
+know what each one is, and why it's there.
+
+- List enabled services.
+
+<CodeBlock
+  language="bash"
+  content={`systemctl list-unit-files --type=service --state=enabled`}
+/>
+
+- Disable anything you don't need. Common candidates on a headless cloud server are shown below - but only remove what you
+  understand.
+
+<CodeBlock
+  language="bash"
+  content={`# Example: a print server has no business on a cloud VM
+sudo systemctl disable --now cups
+
+# Example: remove packages you'll never use
+sudo apt purge telnet -y`}
+/>
+
+### 11. Audit the server with Lynis.
+
+You've done the work - now get a second opinion. **Lynis** is an open-source security auditing tool that scans the system
+and reports on hundreds of hardening checks.
+
+<CodeBlock
+  language="bash"
+  content={`sudo apt install lynis -y
+sudo lynis audit system`}
+/>
+
+At the end of the scan, you'll get a **Hardening index** score, alongside a list of **Warnings** and **Suggestions**. The full
+report is saved to `/var/log/lynis-report.dat`.
+
+> Don't chase a perfect score. Lynis is deliberately thorough, and some suggestions won't fit your use case. Treat the
+> warnings seriously, read through the suggestions, and apply the ones that make sense for your server.
+
+Re-run it periodically (or after big changes) to catch drift.
+
+> **Note:** as at 15/12/2026, a server prepped with this guide does not pass Lynis' **Malware scanner** check - none is
+> installed by the steps above. If you'd like that check to pass, add any suitable, actively maintained malware scanner of
+> your choice that Lynis detects (ClamAV, for example).
+
+## The Quick Checklist.
+
+For future servers, here's the whole guide condensed.
+
+- System fully updated; unattended security upgrades enabled.
+- Non-root sudo user created.
+- SSH key authentication working for that user.
+- SSH: password auth off, root login off, `AllowUsers` set - tested from a second session.
+- UFW enabled: default deny incoming, only SSH (and 80/443 if needed) allowed.
+- Cloud firewall / Security Group matches UFW, SSH restricted to known IPs where possible.
+- Fail2ban running with the `sshd` jail enabled.
+- Hostname set; timezone UTC; clock synchronised.
+- Swap configured (small instances).
+- sysctl network hardening applied.
+- Listening ports reviewed; unneeded services disabled.
+- Lynis audit run; warnings addressed.
+
+## What's Next?
+
+A hardened base is the foundation - not the finish line. From here, consider:
+
+- **Backups** - automated, off-server, and (critically) tested by actually restoring them.
+- **Monitoring and alerting** - know when disk, memory, or CPU is running out before your users tell you.
+- **Centralised logging** - ship logs off the server, so an attacker can't quietly erase their tracks.
+- **Configuration management** - once you've done this manually a few times, encode it in Ansible, cloud-init, or a
+  golden image so every server starts out hardened, identically.
+- **Traffic-level protection** - if you're exposing APIs publicly, put rate limiting, a WAF, and anomaly/DDoS
+  detection in front of them.
+
+## Conclusion.
+
+That would be it for this article.
+
+None of these steps is complicated on its own - the value is in doing **all** of them, **every time**, before the server
+goes live. Twenty minutes of preparation is a tiny price compared to cleaning up after a compromised machine.
+
+> If you loved this post and would want to send an appreciation, simply use this link to [buy me
+> a cup of coffee](https://paystack.shop/pay/cagnddqmr2).
+
+Thanks for reading.
+
+Cheers!!!
