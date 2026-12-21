@@ -21,7 +21,7 @@ function About() {
             /about-me
           </div>
           <div className="text-[10px] font-medium uppercase tracking-[0.2em] text-zinc-400 dark:text-zinc-500">
-            Last Updated: 11/06/2026
+            Last Updated: 21/12/2026
           </div>
         </div>
         <div className="text-gray-600 dark:text-gray-400 leading-relaxed text-base">
@@ -72,9 +72,9 @@ function About() {
             Strongly goal-oriented, I'm almost always working toward something -
             whether learning a new technology, building a project, working on a
             new idea, or just crushing a problem worth solving. <br /> The last
-            couple months has seen me dive quite deep into cloud/infrastructure
-            engineering(DevOps, SRE, Platform Engineering, etc), which inspired
-            me to build{' '}
+            couple months have seen me contribute quite immensely to the Cloud,
+            Ops, and Infrastructure engineering ecosystem thanks to two of my
+            latest ventures:{' '}
             <Link
               href="https://xopsmaestros.com/"
               target="_blank"
@@ -84,9 +84,9 @@ function About() {
               XOps Maestros
             </Link>{' '}
             - the professional network for Cloud, Ops, and Infra Engineers in
-            the AI era. Also see{' '}
+            the AI era, and{' '}
             <Link
-              href="https://vertuex.xopsmaestros.com"
+              href="https://vertuex.xopsmaestros.com/"
               target="_blank"
               rel="noopener noreferrer"
               className="italic underline underline-offset-4 text-zinc-900 dark:text-zinc-100"
