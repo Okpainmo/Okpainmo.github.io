@@ -95,6 +95,19 @@ function About() {
             </Link>
             .
             <br />
+            <br /> Most lately, I also got working on The Real Unicorns(TRU) - a
+            special project I've concealed for quite some time now. The Real
+            Unicorns(TRU), is a purpose-driven Venture Capital and founder
+            support organization aimed at driving local and domestic innovations
+            by ONLY supporting founders/builders from disadvantaged regions of
+            the globe. It serves as a base to help me deploy every possible
+            assistance, and all the startup and product engineering experience
+            gained over the past years in supporting local founders who are
+            currently navigating the difficult paths of building and shipping
+            tech-driven solutions from their disadvantaged side of the world.
+            Our core mission with The Real Unicorns, is to accelerate
+            tech-driven impacts in secondary towns and cities globally.
+            <br />
             <br /> For now, I mainly work as a fractional Chief Technology
             Officer - leading engineering across my startup ventures while
             seeking out my next &apos;big&apos; challenge in a new role. <br />
