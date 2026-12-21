@@ -65,8 +65,8 @@ function About() {
             to enable me deliver efficiently across the entire software
             development life-cycle), I excel and specialize in leading teams -
             spearheading the delivery of world-class software from ideation, to
-            architecture and design-direction, full-stack development,
-            deployments(cloud/DevOps), and product leadership.
+            architecture and design-direction, full-stack development, to
+            Cloud/Ops/Infrastructure and product leadership.
           </p>
           <p className="mb-6">
             Strongly goal-oriented, I'm almost always working toward something -
@@ -106,7 +106,7 @@ function About() {
             currently navigating the difficult paths of building and shipping
             tech-driven solutions from their disadvantaged side of the world.
             Our core mission with The Real Unicorns, is to accelerate
-            tech-driven impacts in secondary towns and cities globally.
+            tech-driven impacts in towns and secondary cities globally.
             <br />
             <br /> For now, I mainly work as a fractional Chief Technology
             Officer - leading engineering across my startup ventures while

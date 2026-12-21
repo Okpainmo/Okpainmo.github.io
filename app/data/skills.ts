@@ -41,6 +41,7 @@ export const expertiseDomains = [
   'Fullstack Development',
   'E-commerce',
   'Cloud Engineering & DevOps',
+  'Artificial Intelligence/Machine Learning',
   'Smart-contract Development',
   'Ethereum',
   'Solana',
