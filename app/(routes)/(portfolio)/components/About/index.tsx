@@ -83,8 +83,8 @@ function About() {
             >
               XOps Maestros
             </Link>{' '}
-            - the professional network for Cloud, Ops, and Infra Engineers in
-            the AI era, and{' '}
+            - the professional network for Cloud, Ops, and Infrastructure
+            engineers in the AI era, and{' '}
             <Link
               href="https://vertuex.xopsmaestros.com/"
               target="_blank"
